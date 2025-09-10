@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>A90 群組 AI 摘要（分頁籤版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    :root{ --bg:#000; --card:#1e1e1e; --muted:#9aa0a6; --thead:#2a2a2a; --border:#444; }
+    body{ background:#000; color:#f8f9fa; }
+    .page-title{ font-weight:700; letter-spacing:.5px; }
+    .report-card{ background:var(--card); border:1px solid var(--border); margin-bottom:2rem; }
+    .kpi-card{ background:#151515; border:1px solid var(--border); }
+    .kpi-title{ color:var(--muted); font-size:.85rem; }
+    .kpi-value{ font-size:1.75rem; font-weight:700; }
+    .table-dark{ --bs-table-bg:#121212; --bs-table-striped-bg:#181818; --bs-table-striped-color:#f8f9fa; }
+    .table-dark thead{ background:#2a2a2a; }
+    .sticky-head thead th{ position:sticky; top:0; z-index:1; }
+    .badge-early{ color:#0dcaf0; font-weight:700; }
+    .badge-ontime{ color:#20c997; font-weight:700; }
+    .badge-delay{ color:#ff6b6b; font-weight:700; }
+    .muted{ color:var(--muted); }
+  </style>
+</head>
+<body>
+
+<div class="container-xxl py-4">
+  <h2 class="page-title mb-4">📊 A90 群組 AI 摘要</h2>
+  <div id="reports"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// 模擬四筆 API JSON
+const reportData = [
+  {
+    title: "9/10 中班",
+    timeRange: "2025/09/10 16:30 ~ 2025/09/11 00:30",
+    summary: { total: 5, ontime: 3, delay: 1, rate: "80.0%" },
+    lots: [
+      {
+        partNum: "A90M037", layer: "外層",
+        batches: [
+          { batch: "FA5", stations: [
+            { seq: 32, station: "WS", plan: "09/10 17:00", actual: "09/10 17:10", status: "延遲", diff: 10, abnormal: "人員交接" },
+            { seq: 33, station: "BO", plan: "09/10 19:30", actual: "09/10 19:25", status: "提前", diff: -5, abnormal: "" }
+          ]}
+        ]
+      }
+    ]
+  },
+  {
+    title: "9/10 早班",
+    timeRange: "2025/09/10 08:00 ~ 2025/09/10 16:30",
+    summary: { total: 6, ontime: 4, delay: 1, rate: "83.3%" },
+    lots: [
+      {
+        partNum: "A90M037", layer: "外層",
+        batches: [
+          { batch: "FA4", stations: [
+            { seq: 31, station: "LA", plan: "09/10 09:00", actual: "09/10 09:00", status: "準時", diff: 0, abnormal: "" },
+            { seq: 32, station: "WS", plan: "09/10 11:30", actual: "09/10 11:40", status: "延遲", diff: 10, abnormal: "機台調整" }
+          ]}
+        ]
+      },
+      {
+        partNum: "B10X222", layer: "內層",
+        batches: [
+          { batch: "FB2", stations: [
+            { seq: 22, station: "WS", plan: "09/10 10:30", actual: "09/10 10:20", status: "提前", diff: -10, abnormal: "" }
+          ]}
+        ]
+      }
+    ]
+  },
+  {
+    title: "9/9 整日統整",
+    timeRange: "2025/09/09 08:00 ~ 2025/09/10 08:00",
+    summary: { total: 12, ontime: 8, delay: 3, rate: "66.7%" },
+    lots: [
+      {
+        partNum: "A90M037", layer: "外層",
+        batches: [
+          { batch: "FA3", stations: [
+            { seq: 30, station: "WS", plan: "09/09 12:00", actual: "09/09 13:00", status: "延遲", diff: 60, abnormal: "刮傷漏基材" }
+          ]},
+          { batch: "FA4", stations: [
+            { seq: 30, station: "WS", plan: "09/09 11:00", actual: "09/09 10:50", status: "準時", diff: 0, abnormal: "" }
+          ]}
+        ]
+      },
+      {
+        partNum: "B10X222", layer: "內層",
+        batches: [
+          { batch: "FB1", stations: [
+            { seq: 20, station: "BO", plan: "09/09 09:00", actual: "09/09 09:30", status: "延遲", diff: 30, abnormal: "資料漏發" }
+          ]}
+        ]
+      }
+    ]
+  },
+  {
+    title: "9/8 整日統整",
+    timeRange: "2025/09/08 08:00 ~ 2025/09/09 08:00",
+    summary: { total: 10, ontime: 7, delay: 2, rate: "77.8%" },
+    lots: [
+      {
+        partNum: "A90M100", layer: "外層",
+        batches: [
+          { batch: "FA1", stations: [
+            { seq: 10, station: "WS", plan: "09/08 14:00", actual: "09/08 14:20", status: "延遲", diff: 20, abnormal: "測試不良" }
+          ]}
+        ]
+      }
+    ]
+  }
+];
+
+// 🚀 渲染一個報告卡
+function renderReport(data, index) {
+  // KPI
+  const kpiHtml = `
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-3"><div class="kpi-card rounded-3 p-3 text-center"><div class="kpi-title">總筆數</div><div class="kpi-value">${data.summary.total}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-card rounded-3 p-3 text-center"><div class="kpi-title">準時</div><div class="kpi-value text-success">${data.summary.ontime}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-card rounded-3 p-3 text-center"><div class="kpi-title">延遲</div><div class="kpi-value text-danger">${data.summary.delay}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-card rounded-3 p-3 text-center"><div class="kpi-title">準點率</div><div class="kpi-value">${data.summary.rate}</div></div></div>
+    </div>
+  `;
+
+  // 文字描述
+  let desc = "";
+  data.lots.forEach(lot => {
+    desc += `<p>料號 <b>${lot.partNum} (${lot.layer})</b><br>`;
+    lot.batches.forEach(b => {
+      const totalDelay = b.stations.filter(s => s.diff > 0).reduce((a, s) => a + s.diff, 0);
+      const totalEarly = b.stations.filter(s => s.diff < 0).reduce((a, s) => a + Math.abs(s.diff), 0);
+      desc += `批號 ${b.batch} 經過 ${b.stations.length} 站，提前 ${totalEarly} 分，延遲 ${totalDelay} 分。<br>`;
+    });
+    desc += `</p>`;
+  });
+
+  // 異常表
+  let abnRows = "";
+  data.lots.forEach(lot => {
+    lot.batches.forEach(b => {
+      b.stations.forEach(s => {
+        if (s.abnormal) {
+          abnRows += `<tr><td>${lot.partNum}</td><td>${b.batch}</td><td>${s.seq}</td><td>${s.abnormal}</td></tr>`;
+        }
+      });
+    });
+  });
+
+  // 料號時間表
+  let timeRows = "";
+  data.lots.forEach(lot => {
+    lot.batches.forEach(b => {
+      let totalDelay = 0, totalEarly = 0;
+      b.stations.forEach(s => {
+        if (s.diff > 0) totalDelay += s.diff;
+        if (s.diff < 0) totalEarly += Math.abs(s.diff);
+      });
+      timeRows += `<tr><td>${lot.partNum}</td><td>${b.batch}</td><td>${b.stations.length}</td><td>${totalEarly}</td><td>${totalDelay}</td></tr>`;
+    });
+  });
+
+  // 明細表
+  let detailRows = "";
+  data.lots.forEach(lot => {
+    lot.batches.forEach(b => {
+      b.stations.forEach(s => {
+        detailRows += `<tr>
+          <td>${lot.partNum}</td><td>${lot.layer}</td><td>${b.batch}</td>
+          <td>${s.seq}</td><td>${s.station}</td>
+          <td>${s.plan}</td><td>${s.actual}</td>
+          <td>${s.status}</td><td>${s.diff}</td><td>${s.abnormal||""}</td>
+        </tr>`;
+      });
+    });
+  });
+
+  return `
+    <div class="report-card rounded-3 p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h4 class="mb-0">${data.title}</h4>
+        <span class="muted">日期區間：${data.timeRange}</span>
+      </div>
+      ${kpiHtml}
+      <div class="mb-3"><div class="fw-semibold mb-2">文字描述</div>${desc}</div>
+      <div class="mb-3">
+        <div class="fw-semibold mb-2">異常表</div>
+        <table class="table table-dark table-striped table-bordered align-middle sticky-head">
+          <thead><tr><th>料號</th><th>批號</th><th>站序</th><th>異常原因</th></tr></thead>
+          <tbody>${abnRows || "<tr><td colspan=4>無異常</td></tr>"}</tbody>
+        </table>
+      </div>
+      <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#time-${index}" type="button">料號時間表</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#detail-${index}" type="button">明細表</button></li>
+      </ul>
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="time-${index}">
+          <table class="table table-dark table-striped table-bordered mt-3">
+            <thead><tr><th>料號</th><th>批號</th><th>經過幾站</th><th>提早出站</th><th>延遲出站</th></tr></thead>
+            <tbody>${timeRows || "<tr><td colspan=5>無資料</td></tr>"}</tbody>
+          </table>
+        </div>
+        <div class="tab-pane fade" id="detail-${index}">
+          <table class="table table-dark table-striped table-bordered mt-3">
+            <thead><tr>
+              <th>料號</th><th>層別</th><th>批號</th><th>站序</th><th>站別</th>
+              <th>預計出站時間</th><th>實際出站時間</th>
+              <th>準時狀態</th><th>提前/延遲(分)</th><th>異常說明</th>
+            </tr></thead>
+            <tbody>${detailRows || "<tr><td colspan=10>無資料</td></tr>"}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// 🚀 渲染所有報告
+document.getElementById("reports").innerHTML = reportData.map(renderReport).join("");
+</script>
+</body>
+</html>
